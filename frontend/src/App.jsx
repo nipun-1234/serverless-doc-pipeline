@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { listFiles, uploadFile } from "./api.js";
 
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const ACCEPT_TYPES =
+  "image/jpeg,image/png,image/gif,image/webp,application/pdf,text/plain,text/markdown,text/csv,.md,.csv";
+
 function formatSize(bytes) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -11,12 +15,16 @@ export default function App() {
   const [files, setFiles] = useState([]);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
+  const [dragging, setDragging] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
-      setFiles(await listFiles());
+      const latest = await listFiles();
+      setFiles(latest);
+      return latest;
     } catch (e) {
       setStatus(e.message);
+      return null;
     }
   }, []);
 
@@ -24,26 +32,67 @@ export default function App() {
     refresh();
   }, [refresh]);
 
-  async function onChange(e) {
-    const file = e.target.files[0];
-    if (!file) return;
+  async function handleFile(file) {
+    if (!file || busy) return;
+    if (file.size === 0) {
+      setStatus("Error: File is empty.");
+      return;
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      setStatus(`Error: File exceeds ${formatSize(MAX_FILE_BYTES)} limit.`);
+      return;
+    }
+
     setBusy(true);
     setStatus(`Uploading ${file.name}...`);
     try {
-      await uploadFile(file);
+      const key = await uploadFile(file);
       setStatus("Uploaded! Waiting for processing...");
-      // Lambda usually finishes within a few seconds; poll a few times.
-      for (let i = 0; i < 6; i++) {
-        await new Promise((r) => setTimeout(r, 2000));
-        await refresh();
+
+      let match = null;
+      for (let i = 0; i < 10; i++) {
+        await new Promise((r) => setTimeout(r, 1500));
+        const latest = await refresh();
+        match = latest?.find((f) => f.id === key);
+        if (match) break;
       }
-      setStatus("Done.");
+
+      if (!match) {
+        setStatus("Uploaded! Still processing — click Refresh shortly.");
+      } else if (match.status === "failed") {
+        setStatus(`Processing failed: ${match.error || "Unknown error"}`);
+      } else if (match.status === "unsupported") {
+        setStatus("Uploaded, but file type is unsupported.");
+      } else {
+        setStatus("Processed successfully.");
+      }
     } catch (err) {
       setStatus(`Error: ${err.message}`);
     } finally {
       setBusy(false);
-      e.target.value = "";
     }
+  }
+
+  function onChange(e) {
+    const file = e.target.files[0];
+    e.target.value = "";
+    handleFile(file);
+  }
+
+  function onDragOver(e) {
+    e.preventDefault();
+    if (!busy) setDragging(true);
+  }
+
+  function onDragLeave(e) {
+    e.preventDefault();
+    setDragging(false);
+  }
+
+  function onDrop(e) {
+    e.preventDefault();
+    setDragging(false);
+    if (!busy) handleFile(e.dataTransfer.files[0]);
   }
 
   return (
@@ -54,14 +103,19 @@ export default function App() {
         result in DynamoDB.
       </p>
 
-      <label className={`drop ${busy ? "disabled" : ""}`}>
+      <label
+        className={`drop ${busy ? "disabled" : ""} ${dragging ? "dragging" : ""}`}
+        onDragOver={onDragOver}
+        onDragLeave={onDragLeave}
+        onDrop={onDrop}
+      >
         <input
           type="file"
-          accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,text/plain,text/markdown,text/csv"
+          accept={ACCEPT_TYPES}
           onChange={onChange}
           disabled={busy}
         />
-        {busy ? "Working..." : "Click to choose a file"}
+        {busy ? "Working..." : "Drag & drop or click to choose a file (max 10 MB)"}
       </label>
       {status && <p className="status">{status}</p>}
 

@@ -20,6 +20,7 @@ dynamodb = boto3.resource("dynamodb")
 
 THUMB_SIZE = (256, 256)
 MAX_TEXT = 5000
+MAX_FILE_BYTES = 10 * 1024 * 1024
 IMAGE_EXT = {"jpg", "jpeg", "png", "gif", "webp"}
 TEXT_EXT = {"txt", "md", "csv"}
 
@@ -80,6 +81,9 @@ def process_object(bucket: str, key: str) -> dict:
     try:
         if kind == "unsupported":
             item["status"] = "unsupported"
+        elif head["ContentLength"] > MAX_FILE_BYTES:
+            item["status"] = "failed"
+            item["error"] = f"File size {head['ContentLength']} exceeds {MAX_FILE_BYTES} byte limit"
         else:
             data = s3.get_object(Bucket=bucket, Key=key)["Body"].read()
             if kind == "image":

@@ -68,7 +68,11 @@ pytest backend/tests -q
 
 ### 2. Build & deploy the backend
 ```bash
+# Linux / macOS / Git Bash:
 ./backend/build.sh
+# Windows PowerShell:
+# ./backend/build.ps1
+
 cd terraform
 terraform init
 terraform apply
@@ -84,6 +88,16 @@ npm run dev
 ```
 Open http://localhost:5173, upload a file, and watch it get processed.
 Check Lambda logs in **CloudWatch** (`/aws/lambda/doc-pipeline-processor`).
+
+### Local development (without AWS)
+To test the upload and processing flow locally using filesystem storage:
+```bash
+# Terminal 1: start the local mock API + S3 + processor server (port 8000)
+python backend/local_server.py
+
+# Terminal 2: point frontend/.env to VITE_API_URL=http://localhost:8000 and run Vite
+cd frontend && npm run dev
+```
 
 ### 4. CI/CD (GitHub Actions)
 1. Create an IAM role in AWS that trusts GitHub's OIDC provider for your repo and has permissions to manage these resources.
@@ -104,3 +118,4 @@ Everything used here is pay-per-use and fits comfortably in the AWS free tier fo
 - S3 static hosting + CloudFront for the frontend
 - Textract / Rekognition for OCR and image labels
 - Dead-letter queue (SQS) for failed processing
+
