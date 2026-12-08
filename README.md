@@ -95,7 +95,8 @@ serverless-doc-pipeline/
 │   │   ├── conftest.py
 │   │   └── test_handlers.py      # Pytest unit test suite
 │   ├── build.sh                  # Build Linux x86_64 Lambda zips (macOS/Linux/Git Bash)
-│   ├── build.ps1                 # Build Linux x86_64 Lambda zips (Windows PowerShell)
+│   ├── build.ps1                 # Windows PowerShell wrapper for build.py
+│   ├── build.py                  # Cross-platform Lambda zip builder (Python)
 │   ├── local_server.py           # Local mock server (no AWS account required)
 │   └── requirements-dev.txt      # Local test dependencies (boto3, pytest)
 ├── frontend/
@@ -161,8 +162,8 @@ Open **http://localhost:5173** and drag-and-drop a file to watch it process loca
 # Linux / macOS / Git Bash:
 ./backend/build.sh
 
-# Windows PowerShell:
-./backend/build.ps1
+# Windows (or cross-platform):
+python backend/build.py
 ```
 
 ```bash
