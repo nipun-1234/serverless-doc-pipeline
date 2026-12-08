@@ -7,7 +7,9 @@ import importlib.util
 import io
 import json
 import os
+import sys
 import threading
+import types
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -17,6 +19,14 @@ os.environ.setdefault("AWS_SECRET_ACCESS_KEY", "local")
 os.environ.setdefault("UPLOAD_BUCKET", "local-uploads")
 os.environ.setdefault("PROCESSED_BUCKET", "local-processed")
 os.environ.setdefault("TABLE_NAME", "local-files")
+
+try:
+    import boto3  # noqa: F401
+except ModuleNotFoundError:
+    _stub = types.ModuleType("boto3")
+    _stub.client = lambda *_a, **_kw: None
+    _stub.resource = lambda *_a, **_kw: None
+    sys.modules["boto3"] = _stub
 
 BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(BACKEND_DIR)
